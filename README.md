@@ -10,7 +10,7 @@ Everything stays anchored to your real structure files (`.pdb`, `.cif`, `.mmcif`
 - **17+ built-in presets** (soft pastel ribbons, frosted surfaces, cutaway pockets, vivid binding-site views, and custom saved presets).
 - **Still figures & animations**: transparent PNGs, editable `.blend` scenes, `rock` and `360` MP4/GIF animations, and `movie-export` re-encoding.
 - **Native Pi Roam integration**:
-  - Automatically seeds a single `MolBlender` configuration thing (`basicallynabbo.mol-blender.renderer`) in your Pi.
+  - Automatically seeds a single `MolBlender` configuration thing (`nabajitb.mol-blender.renderer`) in your Pi.
   - Exposes 5 typed agent tools behind Pi Roam code mode, gated by Pi Roam's `Render` (`use`) permission tick.
   - Runs `mol-blender` as an async child process with configurable timeouts so long Blender renders never block your session worker.
 
@@ -34,19 +34,19 @@ If you keep Blender inside a local checkout (`export MOL_BLENDER_HOME="$PWD/.run
 Install directly from GitHub:
 
 ```sh
-pi-roam plugin install github:basicallynabbo/pi-roam-mol-blender
+pi-roam plugin install github:nabajitb/pi-roam-mol-blender
 ```
 
 Or install from a local clone:
 
 ```sh
-git clone https://github.com/basicallynabbo/pi-roam-mol-blender.git
+git clone https://github.com/nabajitb/pi-roam-mol-blender.git
 pi-roam plugin install ./pi-roam-mol-blender
 ```
 
 ## Configure
 
-When the plugin loads, Pi Roam automatically creates one `MolBlender` renderer (`basicallynabbo.mol-blender.renderer`). Editors can configure:
+When the plugin loads, Pi Roam automatically creates one `MolBlender` renderer (`nabajitb.mol-blender.renderer`). Editors can configure:
 
 | Field | Default | Description |
 | --- | --- | --- |
@@ -57,7 +57,7 @@ When the plugin loads, Pi Roam automatically creates one `MolBlender` renderer (
 
 ## Agent Tools
 
-All tools are exposed under `basicallynabbo__mol_blender__renderer__*`:
+All tools are exposed under `nabajitb__mol_blender__renderer__*`:
 
 - **`doctor`** — Read-only check of your local `mol-blender`, Blender, and Molecular Nodes runtime.
 - **`presets`** — Lists all built-in and saved local presets (IDs, aliases, descriptions, and representations) without launching Blender.
@@ -69,18 +69,18 @@ All tools are exposed under `basicallynabbo__mol_blender__renderer__*`:
 
 ```js
 const { things } = await tools.pi__things__workspace__things({
-  kind: "basicallynabbo__mol_blender__renderer",
+  kind: "nabajitb__mol_blender__renderer",
 });
 const renderer = things[0].id;
 
 // Check local runtime
-await tools.basicallynabbo__mol_blender__renderer__doctor({ renderer });
+await tools.nabajitb__mol_blender__renderer__doctor({ renderer });
 
 // List available presets
-const { presets } = await tools.basicallynabbo__mol_blender__renderer__presets({ renderer });
+const { presets } = await tools.nabajitb__mol_blender__renderer__presets({ renderer });
 
 // Render a structure
-await tools.basicallynabbo__mol_blender__renderer__render({
+await tools.nabajitb__mol_blender__renderer__render({
   renderer,
   input: "examples/1sps.cif",
   output: "renders/1sps.png",

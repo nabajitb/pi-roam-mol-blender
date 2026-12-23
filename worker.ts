@@ -27,7 +27,7 @@ import {
 } from "./runner.ts";
 
 /** Where the seeded MolBlender renderer id comes from, as the tools' descriptions say it. */
-const RENDERER_FROM = `\`renderer\` from ${agentTool(Workspace.name, "things")} ({ kind: "basicallynabbo__mol_blender__renderer" })`;
+const RENDERER_FROM = `\`renderer\` from ${agentTool(Workspace.name, "things")} ({ kind: "nabajitb__mol_blender__renderer" })`;
 
 export default defineFacet((_host, self) => {
 	thingTools(self, RendererKind, {
@@ -50,7 +50,7 @@ async function readConfig(renderer: RendererId, context: Parameters<typeof chord
 	}, context);
 }
 
-/** basicallynabbo__mol_blender__renderer__doctor: inspect local runtime configuration. */
+/** nabajitb__mol_blender__renderer__doctor: inspect local runtime configuration. */
 function doctorTool() {
 	return defineTool({
 		name: "doctor",
@@ -84,7 +84,7 @@ function doctorTool() {
 	});
 }
 
-/** basicallynabbo__mol_blender__renderer__presets: list built-in and local presets. */
+/** nabajitb__mol_blender__renderer__presets: list built-in and local presets. */
 function presetsTool() {
 	return defineTool({
 		name: "presets",
@@ -131,7 +131,7 @@ function presetsTool() {
 	});
 }
 
-/** basicallynabbo__mol_blender__renderer__render: render a molecular structure locally. */
+/** nabajitb__mol_blender__renderer__render: render a molecular structure locally. */
 function renderTool() {
 	return defineTool({
 		name: "render",
@@ -187,7 +187,7 @@ function renderTool() {
 	});
 }
 
-/** basicallynabbo__mol_blender__renderer__export: export a structure to a StructureBundle JSON. */
+/** nabajitb__mol_blender__renderer__export: export a structure to a StructureBundle JSON. */
 function exportTool() {
 	return defineTool({
 		name: "export",
@@ -222,7 +222,7 @@ function exportTool() {
 	});
 }
 
-/** basicallynabbo__mol_blender__renderer__movie_export: encode saved frames as GIF or MP4. */
+/** nabajitb__mol_blender__renderer__movie_export: encode saved frames as GIF or MP4. */
 function movieExportTool() {
 	return defineTool({
 		name: "movie-export",

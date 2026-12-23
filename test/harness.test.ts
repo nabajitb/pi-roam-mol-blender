@@ -92,14 +92,14 @@ it("runs doctor, presets, and render through Pi Roam code mode", async () => {
 			[
 				fauxToolCall("codemode", {
 					code:
-						'const listed = await tools.pi__things__workspace__things({ kind: "basicallynabbo__mol_blender__renderer" });\n' +
+						'const listed = await tools.pi__things__workspace__things({ kind: "nabajitb__mol_blender__renderer" });\n' +
 						"const list = Array.isArray(listed) ? listed : (listed.things ?? listed.items ?? listed.entries ?? []);\n" +
 						"const first = list[0];\n" +
 						"const renderer = typeof first === 'string' ? first : (first?.thing ?? first?.id);\n" +
 						"if (!renderer) throw new Error('listed=' + JSON.stringify(listed));\n" +
-						"const doc = await tools.basicallynabbo__mol_blender__renderer__doctor({ renderer });\n" +
-						"const pre = await tools.basicallynabbo__mol_blender__renderer__presets({ renderer });\n" +
-						'const ren = await tools.basicallynabbo__mol_blender__renderer__render({ renderer, input: "1sps.cif", output: "out.png", rough: true });\n' +
+						"const doc = await tools.nabajitb__mol_blender__renderer__doctor({ renderer });\n" +
+						"const pre = await tools.nabajitb__mol_blender__renderer__presets({ renderer });\n" +
+						'const ren = await tools.nabajitb__mol_blender__renderer__render({ renderer, input: "1sps.cif", output: "out.png", rough: true });\n' +
 						"return { listed, doc, pre, ren };",
 				}),
 			],

@@ -1,4 +1,4 @@
-// The MolBlender renderer kind (`basicallynabbo.mol-blender.renderer`): a single seeded
+// The MolBlender renderer kind (`nabajitb.mol-blender.renderer`): a single seeded
 // configuration thing per Pi holding the local `mol-blender` CLI path, optional `MOL_BLENDER_HOME`,
 // default preset, and timeout. Data only: every facet imports it.
 

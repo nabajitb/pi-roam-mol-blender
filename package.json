@@ -1,5 +1,5 @@
 {
-	"name": "@basicallynabbo/pi-roam-mol-blender",
+	"name": "@nabajitb/pi-roam-mol-blender",
 	"version": "0.1.0",
 	"description": "Pi Roam plugin for mol-blender: render publication-grade protein, DNA, and RNA structures and animations with Blender and Molecular Nodes.",
 	"keywords": [
@@ -11,7 +11,7 @@
 		"pymol"
 	],
 	"license": "MIT",
-	"repository": "github:basicallynabbo/pi-roam-mol-blender",
+	"repository": "github:nabajitb/pi-roam-mol-blender",
 	"type": "module",
 	"exports": {
 		"./contract": "./contract.ts"
