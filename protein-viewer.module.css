@@ -1,0 +1,198 @@
+/* Make Pi Roam's File pane body and viewer wrapper flex columns so .root fills 100% of the pane height. */
+div:has(> div:not([hidden]) > .root) {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+div:not([hidden]):has(> .root) {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 0%;
+	width: 100%;
+	min-block-size: 0;
+}
+
+.root {
+	position: relative;
+	display: flex;
+	flex: 1 1 0%;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	min-block-size: min(560px, 72vh);
+	min-inline-size: 0;
+	background: var(--semantic-color-background-canvas, #ffffff);
+	color: var(--semantic-color-text-primary, #17191e);
+	overflow: hidden;
+}
+
+.toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 10px;
+	border-bottom: 1px solid var(--semantic-color-border-subtle, rgba(0, 0, 0, 0.1));
+	background: var(--semantic-color-background-surface-primary, #f7f8fa);
+	font: var(--semantic-typography-ui-secondary, 12px / 1.3 system-ui, sans-serif);
+	z-index: 2;
+	flex-shrink: 0;
+}
+
+.group {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.label {
+	color: var(--semantic-color-text-secondary, #5f6672);
+	font-size: 11px;
+}
+
+.select {
+	height: 26px;
+	padding: 0 6px;
+	border-radius: 6px;
+	border: 1px solid var(--semantic-color-border-subtle, rgba(0, 0, 0, 0.14));
+	background: var(--semantic-color-background-canvas, #ffffff);
+	color: var(--semantic-color-text-primary, #17191e);
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.button {
+	height: 26px;
+	padding: 0 8px;
+	border-radius: 6px;
+	border: 1px solid var(--semantic-color-border-subtle, rgba(0, 0, 0, 0.14));
+	background: var(--semantic-color-background-canvas, #ffffff);
+	color: var(--semantic-color-text-primary, #17191e);
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.button:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover, rgba(0, 0, 0, 0.05));
+}
+
+.buttonActive {
+	border-color: var(--semantic-color-border-information, #2563eb);
+	background: color-mix(in srgb, var(--semantic-color-border-information, #2563eb) 12%, transparent);
+	color: var(--semantic-color-text-primary, #17191e);
+}
+
+.meta {
+	margin-left: auto;
+	color: var(--semantic-color-text-secondary, #5f6672);
+	font-size: 11px;
+	white-space: nowrap;
+}
+
+.viewport {
+	position: relative;
+	flex: 1 1 0%;
+	width: 100%;
+	min-block-size: 0;
+	background: var(--semantic-color-background-canvas, #ffffff);
+}
+
+.canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+}
+
+.legend {
+	position: absolute;
+	left: 10px;
+	bottom: 10px;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 8px;
+	border-radius: 6px;
+	background: var(--semantic-color-background-surface-primary, rgba(255, 255, 255, 0.92));
+	border: 1px solid var(--semantic-color-border-subtle, rgba(0, 0, 0, 0.12));
+	color: var(--semantic-color-text-primary, #17191e);
+	font-size: 11px;
+	pointer-events: none;
+	z-index: 2;
+}
+
+.swatch {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	display: inline-block;
+	flex-shrink: 0;
+}
+
+.dotVeryHigh {
+	background: #0053d6;
+}
+
+.dotConfident {
+	background: #65cbf3;
+}
+
+.dotLow {
+	background: #ffdb13;
+}
+
+.dotVeryLow {
+	background: #ff7d45;
+}
+
+.emptyState {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+	text-align: center;
+	color: var(--semantic-color-text-secondary, #5f6672);
+	font-size: 13px;
+	z-index: 2;
+}
+
+.marksBar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 10px;
+	border-top: 1px solid var(--semantic-color-border-subtle, rgba(0, 0, 0, 0.1));
+	background: var(--semantic-color-background-surface-primary, #f7f8fa);
+	max-height: 96px;
+	overflow-y: auto;
+	flex-shrink: 0;
+}
+
+.markChip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 3px 8px;
+	border-radius: 999px;
+	border: 1px solid var(--semantic-color-border-subtle, rgba(0, 0, 0, 0.14));
+	background: var(--semantic-color-background-canvas, #ffffff);
+	color: var(--semantic-color-text-primary, #17191e);
+	font-size: 11px;
+	text-align: left;
+	cursor: pointer;
+}
+
+.markChip:hover {
+	background: var(--semantic-color-background-fill-ghost-neutral-hover, rgba(0, 0, 0, 0.05));
+}

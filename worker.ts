@@ -1,4 +1,5 @@
-// The MolBlender plugin on a session's worker: exposes `mol-blender` agent tools behind code mode.
+// Worker facet: exposes both MolBlender rendering tools (`nabajitb__mol_blender__renderer__*`)
+// and interactive 3D Protein Scene tools (`nabajitb__mol_blender__scene__*`).
 
 import {
 	agentTool,
@@ -7,22 +8,41 @@ import {
 	defineFacet,
 	int,
 	lit,
+	nullable,
 	num,
 	obj,
 	opt,
 	str,
 	union,
 	Workspace,
+	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
 import {
 	answered,
 	defineTool,
 	getThingWith,
+	MAKER_NOTE,
+	makeAsAgents,
 	type SessionObjects,
 	thingTools,
+	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
-import { RendererId, RendererKind } from "./contract.ts";
+import {
+	AlignOutputSchema,
+	ColorModeSchema,
+	FindInterfaceOutputSchema,
+	HighlightReprSchema,
+	InspectOutputSchema,
+	MolstarFormatSchema,
+	RendererId,
+	RendererKind,
+	ResidueFocusSchema,
+	SceneId,
+	SceneKind,
+	SceneViewStateSchema,
+	StyleModeSchema,
+} from "./contract.ts";
 import {
 	buildExportArgs,
 	buildMovieExportArgs,
@@ -35,8 +55,8 @@ import {
 	tryParseJson,
 } from "./runner.ts";
 
-/** Where the seeded MolBlender renderer id comes from, as the tools' descriptions say it. */
 const RENDERER_FROM = `\`renderer\` from ${agentTool(Workspace.name, "things")} ({ kind: "nabajitb__mol_blender__renderer" })`;
+const SCENE_FROM = `\`scene\` from ${agentTool(Workspace.name, "things")} or \`make\`'s answer`;
 
 export default defineFacet((_host, self) => {
 	thingTools(self, RendererKind, {
@@ -44,16 +64,35 @@ export default defineFacet((_host, self) => {
 			"MolBlender: render protein, DNA, and RNA structures (.pdb, .cif, .mmcif, .pse, bundle .json) into images and animations using Blender and Molecular Nodes.",
 		tools: ({ agent }) => [doctorTool(), presetsTool(), renderTool(agent), exportTool(agent), movieExportTool(agent)],
 	});
+
+	thingTools(self, SceneKind, {
+		description:
+			"Interactive 3D protein scenes (Mol*): load PDB/mmCIF files or PDB/AlphaFold accessions, inspect chains/ligands/pLDDT, compute binding interfaces, highlight residues, pin 3D labels, and align structures.",
+		tools: ({ here }) => [
+			makeSceneTool(here),
+			loadSceneTool(),
+			inspectSceneTool(),
+			findInterfaceTool(),
+			setViewTool(),
+			highlightTool(),
+			clearHighlightsTool(),
+			annotateTool(),
+			clearAnnotationsTool(),
+			alignTool(),
+		],
+	});
 });
 
-/** Resolves the effective working directory from an explicit `cwd` or the session agent's location folder. */
+// ---------------------------------------------------------------------------
+// MolBlender Renderer Tools
+// ---------------------------------------------------------------------------
+
 function effectiveCwd(explicitCwd: string | undefined, agent: SessionObjects["agent"]): string | undefined {
 	if (explicitCwd?.trim()) return resolvePath(explicitCwd);
 	const folder = agent.location?.value?.folder;
 	return folder ? resolvePath(folder) : undefined;
 }
 
-/** Reads the renderer config while enforcing the agent's `use` tick. */
 async function readConfig(renderer: RendererId, context: Parameters<typeof chord>[1]): Promise<RunnerConfig> {
 	return await chord(async (ctx) => {
 		const ref = await getThingWith(RendererKind, renderer, "use", ctx);
@@ -66,16 +105,13 @@ async function readConfig(renderer: RendererId, context: Parameters<typeof chord
 	}, context);
 }
 
-/** nabajitb__mol_blender__renderer__doctor: inspect local runtime configuration. */
 function doctorTool() {
 	return defineTool({
 		name: "doctor",
 		description:
 			`Inspects the local mol-blender, Blender, and Molecular Nodes runtime configuration (${RENDERER_FROM}). ` +
 			"Read-only; does not launch Blender. Answers `{ ok, blenderExecutable, exists, runtimeVerified, raw }`.",
-		parameters: obj({
-			renderer: RendererId,
-		}),
+		parameters: obj({ renderer: RendererId }),
 		structuredOutputSchema: obj({
 			ok: bool(),
 			blenderExecutable: str(),
@@ -100,16 +136,13 @@ function doctorTool() {
 	});
 }
 
-/** nabajitb__mol_blender__renderer__presets: list built-in and local presets. */
 function presetsTool() {
 	return defineTool({
 		name: "presets",
 		description:
 			`Lists all built-in and saved local mol-blender presets without launching Blender (${RENDERER_FROM}). ` +
 			"Answers `{ presets }` with id, aliases, description, and representations.",
-		parameters: obj({
-			renderer: RendererId,
-		}),
+		parameters: obj({ renderer: RendererId }),
 		structuredOutputSchema: obj({
 			presets: arr(
 				obj({
@@ -147,7 +180,6 @@ function presetsTool() {
 	});
 }
 
-/** nabajitb__mol_blender__renderer__render: render a molecular structure locally. */
 function renderTool(agent: SessionObjects["agent"]) {
 	return defineTool({
 		name: "render",
@@ -229,7 +261,6 @@ function renderTool(agent: SessionObjects["agent"]) {
 	});
 }
 
-/** nabajitb__mol_blender__renderer__export: export a structure to a StructureBundle JSON. */
 function exportTool(agent: SessionObjects["agent"]) {
 	return defineTool({
 		name: "export",
@@ -281,7 +312,6 @@ function exportTool(agent: SessionObjects["agent"]) {
 	});
 }
 
-/** nabajitb__mol_blender__renderer__movie_export: encode saved frames as GIF or MP4. */
 function movieExportTool(agent: SessionObjects["agent"]) {
 	return defineTool({
 		name: "movie-export",
@@ -329,5 +359,228 @@ function movieExportTool(agent: SessionObjects["agent"]) {
 				stderr: result.stderr,
 			});
 		},
+	});
+}
+
+// ---------------------------------------------------------------------------
+// Interactive 3D Protein Scene Tools
+// ---------------------------------------------------------------------------
+
+function makeSceneTool(here: SessionObjects["here"]) {
+	return defineTool({
+		name: "make",
+		description:
+			`Creates a live 3D Protein Scene in your session (or in \`workspace\`, ${WORKSPACE_FROM}). ` +
+			"Optionally loads a structure immediately from `filePath` (local PDB/mmCIF/etc.), `accession` (4-char PDB ID or UniProt ID for AlphaFold DB), or raw `text`. " +
+			`Answers \`{ scene }\`. ${MAKER_NOTE}`,
+		parameters: obj({
+			workspace: opt(WorkspaceId),
+			name: str({ min: 1, max: 200 }),
+			filePath: opt(str({ min: 1, max: 1000 })),
+			accession: opt(str({ min: 3, max: 32 })),
+			text: opt(str({ min: 1 })),
+			format: opt(MolstarFormatSchema),
+			label: opt(str({ min: 1, max: 200 })),
+		}),
+		structuredOutputSchema: obj({ scene: SceneId }),
+		execute: async ({ workspace, name, ...input }, _api, context) =>
+			answered({
+				scene: await chord((ctx) => makeAsAgents(here, workspace, SceneKind, { name, input }, ctx), context),
+			}),
+	});
+}
+
+function loadSceneTool() {
+	return defineTool({
+		name: "load",
+		description:
+			`Loads a structure into a Protein Scene (${SCENE_FROM}) from \`filePath\`, \`accession\` (PDB or UniProt ID), or raw \`text\`. ` +
+			"Auto-enables pLDDT coloring when AlphaFold/ESMFold confidence scores are detected and returns the structure inspection summary.",
+		parameters: obj({
+			scene: SceneId,
+			filePath: opt(str({ min: 1, max: 1000 })),
+			accession: opt(str({ min: 3, max: 32 })),
+			text: opt(str({ min: 1 })),
+			format: opt(MolstarFormatSchema),
+			label: opt(str({ min: 1, max: 200 })),
+		}),
+		structuredOutputSchema: InspectOutputSchema,
+		execute: async ({ scene, ...input }, _api, context) =>
+			answered(
+				await chord(async (ctx) => (await getThingWith(SceneKind, scene, "write", ctx)).load(input, ctx), context),
+			),
+	});
+}
+
+function inspectSceneTool() {
+	return defineTool({
+		name: "inspect",
+		description: `Inspects the loaded structure in a Protein Scene (${SCENE_FROM}): returns chains, residue ranges, ligands, water count, and pLDDT statistics (mean, median, confidence bands, and low-confidence stretches).`,
+		parameters: obj({ scene: SceneId }),
+		structuredOutputSchema: InspectOutputSchema,
+		execute: async ({ scene }, _api, context) =>
+			answered(
+				await chord(async (ctx) => (await getThingWith(SceneKind, scene, "read", ctx)).inspect(ctx), context),
+			),
+	});
+}
+
+function findInterfaceTool() {
+	return defineTool({
+		name: "find-interface",
+		description:
+			`Deterministically computes heavy-atom binding-interface contacts (salt bridges, H-bonds, hydrophobic, vdW) in a Protein Scene (${SCENE_FROM}) ` +
+			"between two chains (`chainA`, `chainB`) or between a chain and a `ligand` (e.g. `ATP`) within `cutoff` Å (default 4.5). " +
+			"Set `autoHighlight: true` to immediately highlight both sides of the interface as colored sticks and zoom the 3D view onto it.",
+		parameters: obj({
+			scene: SceneId,
+			chainA: opt(str({ min: 1, max: 16 })),
+			chainB: opt(str({ min: 1, max: 16 })),
+			ligand: opt(str({ min: 1, max: 16 })),
+			cutoff: opt(num({ min: 1.5, max: 12 })),
+			autoHighlight: opt(bool()),
+		}),
+		structuredOutputSchema: FindInterfaceOutputSchema,
+		execute: async ({ scene, ...input }, _api, context) =>
+			answered(
+				await chord(
+					async (ctx) => (await getThingWith(SceneKind, scene, "write", ctx)).findInterface(input, ctx),
+					context,
+				),
+			),
+	});
+}
+
+function setViewTool() {
+	return defineTool({
+		name: "set-view",
+		description: `Updates the 3D view settings of a Protein Scene (${SCENE_FROM}): \`colorMode\` (\`uncertainty\` for pLDDT, \`chain-id\`, \`secondary-structure\`, \`element-symbol\`, \`residue-name\`, \`sequence-id\`), \`styleMode\` (\`cartoon\`, \`ball-and-stick\`, \`spacefill\`), \`surface\`, \`waterVisible\`, \`outline\`, \`spin\`, or camera \`focus\` on \`{ chain, residues }\`.`,
+		parameters: obj({
+			scene: SceneId,
+			colorMode: opt(ColorModeSchema),
+			styleMode: opt(StyleModeSchema),
+			surface: opt(bool()),
+			waterVisible: opt(bool()),
+			outline: opt(bool()),
+			spin: opt(bool()),
+			focus: opt(nullable(ResidueFocusSchema)),
+		}),
+		structuredOutputSchema: SceneViewStateSchema,
+		execute: async ({ scene, ...input }, _api, context) =>
+			answered(
+				await chord(
+					async (ctx) => (await getThingWith(SceneKind, scene, "write", ctx)).setView(input, ctx),
+					context,
+				),
+			),
+	});
+}
+
+function highlightTool() {
+	return defineTool({
+		name: "highlight",
+		description: `Highlights specific residue numbers on a \`chain\` in a Protein Scene (${SCENE_FROM}) with a custom hex \`color\` (e.g. \`#ff5a36\`) and \`representation\` (default \`ball-and-stick\`). Set \`focus: true\` to zoom the camera onto the highlighted residues.`,
+		parameters: obj({
+			scene: SceneId,
+			id: opt(str({ min: 1, max: 64 })),
+			label: opt(str({ max: 120 })),
+			chain: str({ min: 1, max: 16 }),
+			residues: arr(int()),
+			color: opt(str({ min: 4, max: 16 })),
+			representation: opt(HighlightReprSchema),
+			focus: opt(bool()),
+		}),
+		structuredOutputSchema: SceneViewStateSchema,
+		execute: async ({ scene, ...input }, _api, context) =>
+			answered(
+				await chord(
+					async (ctx) => (await getThingWith(SceneKind, scene, "write", ctx)).highlight(input, ctx),
+					context,
+				),
+			),
+	});
+}
+
+function clearHighlightsTool() {
+	return defineTool({
+		name: "clear-highlights",
+		description: `Clears all highlights (or a single highlight by \`id\`) in a Protein Scene (${SCENE_FROM}).`,
+		parameters: obj({
+			scene: SceneId,
+			id: opt(str({ min: 1, max: 64 })),
+		}),
+		structuredOutputSchema: SceneViewStateSchema,
+		execute: async ({ scene, ...input }, _api, context) =>
+			answered(
+				await chord(
+					async (ctx) => (await getThingWith(SceneKind, scene, "write", ctx)).clearHighlights(input, ctx),
+					context,
+				),
+			),
+	});
+}
+
+function annotateTool() {
+	return defineTool({
+		name: "annotate",
+		description: `Pins a 3D text \`label\` onto residue \`resSeq\` of \`chain\` in a Protein Scene (${SCENE_FROM}).`,
+		parameters: obj({
+			scene: SceneId,
+			id: opt(str({ min: 1, max: 64 })),
+			chain: str({ min: 1, max: 16 }),
+			resSeq: int(),
+			label: str({ min: 1, max: 120 }),
+		}),
+		structuredOutputSchema: SceneViewStateSchema,
+		execute: async ({ scene, ...input }, _api, context) =>
+			answered(
+				await chord(
+					async (ctx) => (await getThingWith(SceneKind, scene, "write", ctx)).annotate(input, ctx),
+					context,
+				),
+			),
+	});
+}
+
+function clearAnnotationsTool() {
+	return defineTool({
+		name: "clear-annotations",
+		description: `Clears all 3D annotations (or a single annotation by \`id\`) in a Protein Scene (${SCENE_FROM}).`,
+		parameters: obj({
+			scene: SceneId,
+			id: opt(str({ min: 1, max: 64 })),
+		}),
+		structuredOutputSchema: SceneViewStateSchema,
+		execute: async ({ scene, ...input }, _api, context) =>
+			answered(
+				await chord(
+					async (ctx) => (await getThingWith(SceneKind, scene, "write", ctx)).clearAnnotations(input, ctx),
+					context,
+				),
+			),
+	});
+}
+
+function alignTool() {
+	return defineTool({
+		name: "align",
+		description: `Aligns a second structure (\`mobileFilePath\` or \`mobileText\`) onto the structure loaded in a Protein Scene (${SCENE_FROM}) using per-chain BLOSUM62 sequence alignment and hinge-pruned Horn quaternion superposition. Returns core RMSD, raw RMSD, aligned count, and sequence identity.`,
+		parameters: obj({
+			scene: SceneId,
+			mobileFilePath: opt(str({ min: 1, max: 1000 })),
+			mobileText: opt(str({ min: 1 })),
+			mobileFormat: opt(MolstarFormatSchema),
+			mobileChain: opt(str({ min: 1, max: 16 })),
+			refChain: opt(str({ min: 1, max: 16 })),
+			pruneCutoff: opt(num({ min: 0.5, max: 20 })),
+		}),
+		structuredOutputSchema: AlignOutputSchema,
+		execute: async ({ scene, ...input }, _api, context) =>
+			answered(
+				await chord(
+					async (ctx) => (await getThingWith(SceneKind, scene, "write", ctx)).alignWith(input, ctx),
+					context,
+				),
+			),
 	});
 }

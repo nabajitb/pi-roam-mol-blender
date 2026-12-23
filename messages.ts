@@ -1,11 +1,12 @@
-// The plugin's user-facing strings.
+// User-facing strings for the unified MolBlender + 3D Protein Viewer plugin.
 
 import { molBlenderPlugin } from "./plugin.ts";
 
 export const messages = molBlenderPlugin.messages({
 	en: {
-		kindTitle: "MolBlender",
-		viewTitle: "Settings",
+		// MolBlender renderer
+		rendererTitle: "MolBlender",
+		rendererViewTitle: "Settings",
 		tickUse: "Render",
 		tickEdit: "Configure",
 		cliPathLabel: "mol-blender CLI path",
@@ -14,5 +15,39 @@ export const messages = molBlenderPlugin.messages({
 		defaultTimeoutLabel: "Default timeout (seconds)",
 		save: "Save",
 		saved: "Saved.",
+		// Interactive 3D Protein Viewer & Scene
+		kindTitle: "Protein Scene",
+		sceneView: "3D Scene",
+		tickRead: "Read",
+		tickWrite: "Edit",
+		viewerTitle: "3D Structure",
+		colorLabel: "Color",
+		colorChain: "Chain",
+		colorElement: "Element",
+		colorResidue: "Residue",
+		colorSecondary: "Secondary",
+		colorRainbow: "Rainbow",
+		colorPlddt: "pLDDT",
+		styleLabel: "Style",
+		styleCartoon: "Cartoon",
+		styleBallAndStick: "Ball & Stick",
+		styleSpacefill: "Spacefill",
+		surface: "Surface",
+		water: "Water",
+		outline: "Outline",
+		spin: "Spin",
+		resetCamera: "Reset",
+		clearMarks: "Clear marks",
+		highlightsHeading: "Highlights",
+		annotationsHeading: "Annotations",
+		noStructureYet: "No structure loaded yet. Ask the agent to load a PDB/mmCIF file, or enter a PDB/UniProt ID.",
+		plddtVeryHigh: ">90",
+		plddtConfident: "70–90",
+		plddtLow: "50–70",
+		plddtVeryLow: "<50",
+		unsupportedFormat: "Unsupported structure format.",
+		emptyFile: "The structure file is empty.",
+		loadFailed: "Could not load the 3D structure.",
+		webglUnavailable: "WebGL is not available in this browser.",
 	},
 });

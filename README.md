@@ -1,22 +1,31 @@
 # Pi Roam MolBlender
 
-A [Pi Roam](https://pi.dev) plugin that wraps [mol_blender](https://github.com/magnusbauer/mol_blender) so Pi Roam agents can render publication-grade protein, DNA, and RNA figures and animations locally using **Blender** and **Molecular Nodes**.
+An all-in-one [Pi Roam](https://pi.dev) structural biology plugin combining:
 
-Everything stays anchored to your real structure files (`.pdb`, `.cif`, `.mmcif`, `.pse`, or exported `StructureBundle` `.json`) — no distorted AI-redrawn proteins. You pick the presets, colors, lighting, camera, or animation recipes, and Pi Roam runs `mol-blender` asynchronously on your host machine with timeout protection.
+1. **[mol_blender](https://github.com/magnusbauer/mol_blender)** — render publication-grade protein, DNA, and RNA figures and animations locally using **Blender** and **Molecular Nodes**.
+2. **Interactive 3D Protein & Molecular Viewer (Mol\*)** — click any `.pdb`, `.cif`, `.mmcif`, `.sdf`, `.mol2`, `.gro`, `.xyz`, `.pdbqt`, or `.pqr` file in Pi Roam's File pane to inspect it in 3D, plus live agent-controllable 3D Protein Scenes with pLDDT inspection, binding-interface detection, and BLOSUM62/Kabsch alignment.
 
 ## Features
 
+### Local Blender Rendering (`nabajitb.mol-blender.renderer`)
 - **Real structural geometry** via `mol-blender`, Blender 5.0.1, and Molecular Nodes 4.5.10.
-- **17+ built-in presets** (soft pastel ribbons, frosted surfaces, cutaway pockets, vivid binding-site views, and custom saved presets).
+- **17+ built-in presets** (pastel ribbons, frosted surfaces, cutaway pockets, vivid binding-site views, nucleic acid assemblies).
 - **Still figures & animations**: transparent PNGs, editable `.blend` scenes, `rock` and `360` MP4/GIF animations, and `movie-export` re-encoding.
-- **Native Pi Roam integration**:
-  - Automatically seeds a single `MolBlender` configuration thing (`nabajitb.mol-blender.renderer`) in your Pi.
-  - Exposes 5 typed agent tools behind Pi Roam code mode, gated by Pi Roam's `Render` (`use`) permission tick.
-  - Runs `mol-blender` as an async child process with configurable timeouts so long Blender renders never block your session worker.
+- **Settings UI**: configure `cliPath`, `MOL_BLENDER_HOME`, `defaultPreset`, and `defaultTimeoutSeconds` directly in **Settings -> MolBlender**.
 
-## Prerequisites
+### Interactive 3D Viewer & Protein Scenes (`nabajitb.mol-blender.scene`)
+- **File pane 3D viewer**: open `.pdb`, `.cif`, `.mmcif`, `.sdf`, `.mol2`, etc. directly in Pi Roam with cartoon/ball-and-stick/spacefill styles, surface toggle, water toggle, outline, spin, and pLDDT coloring.
+- **Agent-controllable 3D scenes**: load from local file, PDB ID, or UniProt/AlphaFold ID; inspect chains, ligands, and pLDDT; compute heavy-atom binding interfaces; highlight residues; pin 3D labels; and align structures with RMSD reporting.
 
-Install [mol_blender](https://github.com/magnusbauer/mol_blender) and its pinned Blender + Molecular Nodes runtime on the machine running Pi Roam:
+## Install in Pi Roam
+
+```sh
+pi-roam plugin install github:nabajitb/pi-roam-mol-blender
+```
+
+## Prerequisites (for Blender rendering)
+
+The interactive 3D Mol\* viewer works out of the box with no external setup. For local Blender rendering, install [mol_blender](https://github.com/magnusbauer/mol_blender) and its pinned Blender + Molecular Nodes runtime:
 
 ```sh
 git clone https://github.com/magnusbauer/mol_blender.git
@@ -27,68 +36,19 @@ mol-blender setup --install-runtime
 mol-blender doctor
 ```
 
-If you keep Blender inside a local checkout (`export MOL_BLENDER_HOME="$PWD/.runtime"`), note both the path to `.venv/bin/mol-blender` and `.runtime` — you can configure them on the seeded `MolBlender` renderer thing in Pi Roam.
-
-## Install in Pi Roam
-
-Install directly from GitHub:
-
-```sh
-pi-roam plugin install github:nabajitb/pi-roam-mol-blender
-```
-
-Or install from a local clone:
-
-```sh
-git clone https://github.com/nabajitb/pi-roam-mol-blender.git
-pi-roam plugin install ./pi-roam-mol-blender
-```
-
-## Configure
-
-When the plugin loads, Pi Roam automatically creates one `MolBlender` renderer (`nabajitb.mol-blender.renderer`). Editors can configure:
-
-| Field | Default | Description |
-| --- | --- | --- |
-| `cliPath` | `"mol-blender"` | Command name or absolute path to `.venv/bin/mol-blender` |
-| `molBlenderHome` | `""` | Optional `MOL_BLENDER_HOME` directory override |
-| `defaultPreset` | `""` | Optional preset applied when a render omits `preset` and `styleJson` |
-| `defaultTimeoutSeconds` | `600` | Default subprocess timeout in seconds (`10`–`7200`) |
+Then set **mol-blender CLI path** (and optional **MOL_BLENDER_HOME**) in Pi Roam under **Settings -> MolBlender**.
 
 ## Agent Tools
 
-All tools are exposed under `nabajitb__mol_blender__renderer__*`:
+### MolBlender Renderer (`nabajitb__mol_blender__renderer__*`)
+- `doctor` — Check local `mol-blender`, Blender, and Molecular Nodes runtime.
+- `presets` — List all built-in and saved local presets.
+- `render` — Render `.pdb`, `.cif`, `.mmcif`, `.pse`, or bundle `.json` to PNG, `.blend`, or `rock` / `360` MP4/GIF.
+- `export` — Export a structure to a portable `StructureBundle` JSON.
+- `movie-export` — Encode a saved frames archive as GIF or MP4.
 
-- **`doctor`** — Read-only check of your local `mol-blender`, Blender, and Molecular Nodes runtime.
-- **`presets`** — Lists all built-in and saved local presets (IDs, aliases, descriptions, and representations) without launching Blender.
-- **`render`** — Renders a trusted local `.pdb`, `.cif`, `.mmcif`, `.pse`, or bundle `.json` to PNG, optional `.blend`, and optional `rock` / `360` MP4 or GIF animation.
-- **`export`** — Exports a trusted local `.pse`, `.cif`, or `.pdb` to a portable `StructureBundle` JSON.
-- **`movie_export`** — Encodes a saved frames archive to GIF or MP4 without re-rendering.
-
-### Example (Pi Roam code mode)
-
-```js
-const { things } = await tools.pi__things__workspace__things({
-  kind: "nabajitb__mol_blender__renderer",
-});
-const renderer = things[0].id;
-
-// Check local runtime
-await tools.nabajitb__mol_blender__renderer__doctor({ renderer });
-
-// List available presets
-const { presets } = await tools.nabajitb__mol_blender__renderer__presets({ renderer });
-
-// Render a structure
-await tools.nabajitb__mol_blender__renderer__render({
-  renderer,
-  input: "examples/1sps.cif",
-  output: "renders/1sps.png",
-  preset: "dried_paint_green",
-  transparent: true,
-  saveBlend: true,
-});
-```
+### Interactive 3D Protein Scene (`nabajitb__mol_blender__scene__*`)
+- `make`, `load`, `inspect`, `find-interface`, `set-view`, `highlight`, `clear-highlights`, `annotate`, `clear-annotations`, `align`.
 
 > **Security note:** `.pse` PyMOL session files can execute Python code on load. Only render trusted local `.pse` files.
 
@@ -99,8 +59,9 @@ npm install --ignore-scripts
 npm run format
 npm run check
 npm test
+npm run test:page
 ```
 
 ## Credits & License
 
-Built on top of [mol_blender](https://github.com/magnusbauer/mol_blender) by Magnus Bauer. Released under the [MIT License](LICENSE).
+Blender rendering wraps [mol_blender](https://github.com/magnusbauer/mol_blender) by Magnus Bauer. Interactive 3D visualization is powered by [Mol*](https://molstar.org/). Released under the [MIT License](LICENSE).

@@ -1,9 +1,13 @@
-// The MolBlender renderer on the page: settings view to configure `cliPath`, `molBlenderHome`,
-// `defaultPreset`, and `defaultTimeoutSeconds`.
+// Page facet: registers
+// 1. MolBlender Settings view (`nabajitb.mol-blender.renderer`)
+// 2. Interactive 3D File pane viewer (`fileViewer` for PDB/mmCIF/SDF/MOL2/etc.)
+// 3. Live agent-controllable 3D Protein Scene view (`nabajitb.mol-blender.scene`)
 
 import { Button, ControlAndLabel, Input, Stack, Text } from "@earendil-works/elanor-react";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
+import { fileTypes } from "@earendil-works/pi-roam/v1/files";
 import {
+	AddIcon,
 	ErrorLine,
 	SettingsIcon,
 	type ThingViewProps,
@@ -11,22 +15,48 @@ import {
 	useAction,
 	useMessages,
 } from "@earendil-works/pi-roam/v1/web";
+import { fileViewer } from "@earendil-works/pi-roam/v1/web/files";
 import { useEffect, useState } from "react";
-import { RendererKind, RendererView } from "./contract.ts";
+import { RendererKind, RendererView, SceneKind, SceneView } from "./contract.ts";
+import { STRUCTURE_EXTENSIONS, STRUCTURE_FILE_TYPES } from "./formats.ts";
 import { messages } from "./messages.ts";
+import { molBlenderPlugin } from "./plugin.ts";
+import { ProteinViewer } from "./protein-viewer.tsx";
+import { SceneScreen } from "./scene-view.tsx";
 
 export default defineFacet((_host, self) => {
+	fileTypes(self, STRUCTURE_FILE_TYPES);
+	fileViewer(self, {
+		viewer: molBlenderPlugin.id("molstar"),
+		title: messages.message("viewerTitle"),
+		extensions: STRUCTURE_EXTENSIONS,
+		holds: "text",
+		component: ProteinViewer,
+	});
 	thingPage(self, RendererKind, {
-		title: messages.message("kindTitle"),
+		title: messages.message("rendererTitle"),
 		icon: SettingsIcon,
 		configuration: true,
 		views: [
 			{
 				id: RendererView,
-				title: messages.message("viewTitle"),
+				title: messages.message("rendererViewTitle"),
 				area: "main",
 				component: RendererSettingsScreen,
 				read: ["cliPath", "molBlenderHome", "defaultPreset", "defaultTimeoutSeconds"],
+			},
+		],
+	});
+	thingPage(self, SceneKind, {
+		title: messages.message("kindTitle"),
+		icon: AddIcon,
+		views: [
+			{
+				id: SceneView,
+				title: messages.message("sceneView"),
+				area: "main",
+				component: SceneScreen,
+				read: ["structure", "view"],
 			},
 		],
 	});

@@ -1,12 +1,16 @@
 {
 	"name": "@nabajitb/pi-roam-mol-blender",
-	"version": "0.1.0",
-	"description": "Pi Roam plugin for mol-blender: render publication-grade protein, DNA, and RNA structures and animations with Blender and Molecular Nodes.",
+	"version": "0.2.0",
+	"description": "Pi Roam plugin combining mol-blender (Blender + Molecular Nodes rendering) with an interactive Mol* 3D protein & molecular structure viewer.",
 	"keywords": [
 		"pi-roam-plugin",
 		"mol-blender",
 		"blender",
 		"molecular-nodes",
+		"molstar",
+		"protein",
+		"pdb",
+		"mmcif",
 		"structural-biology",
 		"pymol"
 	],
@@ -18,6 +22,9 @@
 	},
 	"engines": {
 		"node": ">=26.15.1"
+	},
+	"dependencies": {
+		"molstar": "5.14.0"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-roam": "^1.10.0"
@@ -34,6 +41,7 @@
 	"scripts": {
 		"format": "biome check --write .",
 		"check": "tsc -p . && biome check --error-on-warnings . && pi-roam plugin check .",
-		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\""
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=120000 \"test/*.test.ts\"",
+		"test:page": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/page --test --test-timeout=120000 --test-force-exit \"test/*.test.tsx\""
 	}
 }

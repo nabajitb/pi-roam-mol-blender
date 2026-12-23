@@ -18,7 +18,18 @@ import { fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi
 import { RendererKind } from "../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-const PLUGIN_FILES = ["plugin.json", "plugin.ts", "messages.ts", "contract.ts", "server.ts", "runner.ts", "worker.ts"];
+const PLUGIN_FILES = [
+	"plugin.json",
+	"plugin.ts",
+	"messages.ts",
+	"align.ts",
+	"analyze.ts",
+	"formats.ts",
+	"contract.ts",
+	"server.ts",
+	"runner.ts",
+	"worker.ts",
+];
 
 let t: TestServer;
 let h: TestHarness;

@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "nabajitb.mol-blender",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"title": "Pi Roam MolBlender",
-	"description": "Render protein, DNA, and RNA structures and animations locally with mol-blender, Blender, and Molecular Nodes."
+	"description": "Render protein, DNA, and RNA structures with mol-blender (Blender + Molecular Nodes) and inspect them interactively in 3D with Mol*."
 }
