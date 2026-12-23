@@ -6,6 +6,9 @@ import { editor, type IdOf, int, method, obj, opt, participant, str } from "@ear
 import { messages } from "./messages.ts";
 import { molBlenderPlugin } from "./plugin.ts";
 
+/** The renderer's configuration view (`nabajitb.mol-blender.renderer`). */
+export const RendererView = molBlenderPlugin.view("renderer");
+
 /** Configuration fields editable on the seeded MolBlender renderer. */
 export const RendererConfigInput = obj({
 	cliPath: opt(str({ min: 1, max: 500 })),
