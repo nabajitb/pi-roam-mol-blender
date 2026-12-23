@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "basicallynabbo.mol-blender",
+	"version": "0.1.0",
+	"title": "Pi Roam MolBlender",
+	"description": "Render protein, DNA, and RNA structures and animations locally with mol-blender, Blender, and Molecular Nodes."
+}
