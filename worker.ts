@@ -15,13 +15,22 @@ import {
 	Workspace,
 } from "@earendil-works/pi-roam/v1";
 import { chord } from "@earendil-works/pi-roam/v1/worker";
-import { answered, defineTool, getThingWith, thingTools } from "@earendil-works/pi-roam/v1/worker/harness";
+import {
+	answered,
+	defineTool,
+	getThingWith,
+	type SessionObjects,
+	thingTools,
+} from "@earendil-works/pi-roam/v1/worker/harness";
 import { RendererId, RendererKind } from "./contract.ts";
 import {
 	buildExportArgs,
 	buildMovieExportArgs,
 	buildRenderArgs,
+	checkInputExists,
+	ensureParentDir,
 	type RunnerConfig,
+	resolvePath,
 	runMolBlender,
 	tryParseJson,
 } from "./runner.ts";
@@ -33,9 +42,16 @@ export default defineFacet((_host, self) => {
 	thingTools(self, RendererKind, {
 		description:
 			"MolBlender: render protein, DNA, and RNA structures (.pdb, .cif, .mmcif, .pse, bundle .json) into images and animations using Blender and Molecular Nodes.",
-		tools: () => [doctorTool(), presetsTool(), renderTool(), exportTool(), movieExportTool()],
+		tools: ({ agent }) => [doctorTool(), presetsTool(), renderTool(agent), exportTool(agent), movieExportTool(agent)],
 	});
 });
+
+/** Resolves the effective working directory from an explicit `cwd` or the session agent's location folder. */
+function effectiveCwd(explicitCwd: string | undefined, agent: SessionObjects["agent"]): string | undefined {
+	if (explicitCwd?.trim()) return resolvePath(explicitCwd);
+	const folder = agent.location?.value?.folder;
+	return folder ? resolvePath(folder) : undefined;
+}
 
 /** Reads the renderer config while enforcing the agent's `use` tick. */
 async function readConfig(renderer: RendererId, context: Parameters<typeof chord>[1]): Promise<RunnerConfig> {
@@ -132,16 +148,18 @@ function presetsTool() {
 }
 
 /** nabajitb__mol_blender__renderer__render: render a molecular structure locally. */
-function renderTool() {
+function renderTool(agent: SessionObjects["agent"]) {
 	return defineTool({
 		name: "render",
 		description:
 			`Renders a trusted local .pdb, .cif, .mmcif, .pse, or bundle .json file into a PNG (and optional .blend or rock/360 MP4/GIF animation) with mol-blender (${RENDERER_FROM}). ` +
+			"Relative paths resolve against `cwd` (or the session's working folder); `~` is expanded. `output` should be a new file path. " +
 			"Runs asynchronously with timeout protection. Answers `{ ok, output, exitCode, timedOut, stdout, stderr }`.",
 		parameters: obj({
 			renderer: RendererId,
 			input: str({ min: 1, max: 1000 }),
 			output: str({ min: 1, max: 1000 }),
+			cwd: opt(str({ min: 1, max: 1000 })),
 			preset: opt(str({ min: 1, max: 120 })),
 			styleJson: opt(str({ min: 1, max: 1000 })),
 			overridesJson: opt(str({ min: 1, max: 1000 })),
@@ -170,14 +188,38 @@ function renderTool() {
 			stdout: str(),
 			stderr: str(),
 		}),
-		execute: async ({ renderer, ...options }, _api, context) => {
+		execute: async ({ renderer, cwd: explicitCwd, ...options }, _api, context) => {
 			const config = await readConfig(renderer, context);
-			const args = buildRenderArgs(options, config.defaultPreset);
+			const cwd = effectiveCwd(explicitCwd, agent);
+			const resolvedInput = resolvePath(options.input, cwd);
+			const resolvedOutput = resolvePath(options.output, cwd);
+
+			const missingError = checkInputExists(resolvedInput, cwd);
+			if (missingError) {
+				return answered({
+					ok: false,
+					output: resolvedOutput,
+					exitCode: 2,
+					timedOut: false,
+					stdout: "",
+					stderr: missingError,
+				});
+			}
+
+			ensureParentDir(resolvedOutput);
+			const resolvedOptions = {
+				...options,
+				input: resolvedInput,
+				output: resolvedOutput,
+				...(options.styleJson ? { styleJson: resolvePath(options.styleJson, cwd) } : {}),
+				...(options.overridesJson ? { overridesJson: resolvePath(options.overridesJson, cwd) } : {}),
+			};
+			const args = buildRenderArgs(resolvedOptions, config.defaultPreset);
 			const timeoutSeconds = options.timeout ?? config.defaultTimeoutSeconds;
-			const result = await runMolBlender(config, args, { timeoutSeconds });
+			const result = await runMolBlender(config, args, { cwd, timeoutSeconds });
 			return answered({
 				ok: result.exitCode === 0 && !result.timedOut,
-				output: options.output,
+				output: resolvedOutput,
 				exitCode: result.exitCode,
 				timedOut: result.timedOut,
 				stdout: result.stdout,
@@ -188,16 +230,17 @@ function renderTool() {
 }
 
 /** nabajitb__mol_blender__renderer__export: export a structure to a StructureBundle JSON. */
-function exportTool() {
+function exportTool(agent: SessionObjects["agent"]) {
 	return defineTool({
 		name: "export",
 		description:
 			`Exports a trusted local .pse, .cif, or .pdb file to a portable StructureBundle JSON (${RENDERER_FROM}). ` +
-			"Answers `{ ok, output, exitCode, stdout, stderr }`.",
+			"Relative paths resolve against `cwd` (or the session's working folder). Answers `{ ok, output, exitCode, stdout, stderr }`.",
 		parameters: obj({
 			renderer: RendererId,
 			input: str({ min: 1, max: 1000 }),
 			output: str({ min: 1, max: 1000 }),
+			cwd: opt(str({ min: 1, max: 1000 })),
 			selection: opt(str({ min: 1, max: 500 })),
 		}),
 		structuredOutputSchema: obj({
@@ -207,13 +250,29 @@ function exportTool() {
 			stdout: str(),
 			stderr: str(),
 		}),
-		execute: async ({ renderer, ...options }, _api, context) => {
+		execute: async ({ renderer, cwd: explicitCwd, ...options }, _api, context) => {
 			const config = await readConfig(renderer, context);
-			const args = buildExportArgs(options);
-			const result = await runMolBlender(config, args, { timeoutSeconds: 180 });
+			const cwd = effectiveCwd(explicitCwd, agent);
+			const resolvedInput = resolvePath(options.input, cwd);
+			const resolvedOutput = resolvePath(options.output, cwd);
+
+			const missingError = checkInputExists(resolvedInput, cwd);
+			if (missingError) {
+				return answered({
+					ok: false,
+					output: resolvedOutput,
+					exitCode: 2,
+					stdout: "",
+					stderr: missingError,
+				});
+			}
+
+			ensureParentDir(resolvedOutput);
+			const args = buildExportArgs({ ...options, input: resolvedInput, output: resolvedOutput });
+			const result = await runMolBlender(config, args, { cwd, timeoutSeconds: 180 });
 			return answered({
 				ok: result.exitCode === 0 && !result.timedOut,
-				output: options.output,
+				output: resolvedOutput,
 				exitCode: result.exitCode,
 				stdout: result.stdout,
 				stderr: result.stderr,
@@ -223,16 +282,17 @@ function exportTool() {
 }
 
 /** nabajitb__mol_blender__renderer__movie_export: encode saved frames as GIF or MP4. */
-function movieExportTool() {
+function movieExportTool(agent: SessionObjects["agent"]) {
 	return defineTool({
 		name: "movie-export",
 		description:
 			`Encodes a saved mol-blender frames archive as a GIF or MP4 without re-rendering (${RENDERER_FROM}). ` +
-			"Answers `{ ok, output, exitCode, stdout, stderr }`.",
+			"Relative paths resolve against `cwd` (or the session's working folder). Answers `{ ok, output, exitCode, stdout, stderr }`.",
 		parameters: obj({
 			renderer: RendererId,
 			archive: str({ min: 1, max: 1000 }),
 			output: str({ min: 1, max: 1000 }),
+			cwd: opt(str({ min: 1, max: 1000 })),
 		}),
 		structuredOutputSchema: obj({
 			ok: bool(),
@@ -241,13 +301,29 @@ function movieExportTool() {
 			stdout: str(),
 			stderr: str(),
 		}),
-		execute: async ({ renderer, ...options }, _api, context) => {
+		execute: async ({ renderer, cwd: explicitCwd, ...options }, _api, context) => {
 			const config = await readConfig(renderer, context);
-			const args = buildMovieExportArgs(options);
-			const result = await runMolBlender(config, args, { timeoutSeconds: 300 });
+			const cwd = effectiveCwd(explicitCwd, agent);
+			const resolvedArchive = resolvePath(options.archive, cwd);
+			const resolvedOutput = resolvePath(options.output, cwd);
+
+			const missingError = checkInputExists(resolvedArchive, cwd);
+			if (missingError) {
+				return answered({
+					ok: false,
+					output: resolvedOutput,
+					exitCode: 2,
+					stdout: "",
+					stderr: missingError,
+				});
+			}
+
+			ensureParentDir(resolvedOutput);
+			const args = buildMovieExportArgs({ archive: resolvedArchive, output: resolvedOutput });
+			const result = await runMolBlender(config, args, { cwd, timeoutSeconds: 300 });
 			return answered({
 				ok: result.exitCode === 0 && !result.timedOut,
-				output: options.output,
+				output: resolvedOutput,
 				exitCode: result.exitCode,
 				stdout: result.stdout,
 				stderr: result.stderr,

@@ -87,6 +87,10 @@ afterEach(async () => {
 });
 
 it("runs doctor, presets, and render through Pi Roam code mode", async () => {
+	const sampleCif = join(tempDir, "1sps.cif");
+	writeFileSync(sampleCif, "data_1SPS\n");
+	const outRel = "renders/out.png";
+
 	h.respond([
 		fauxAssistantMessage(
 			[
@@ -99,7 +103,7 @@ it("runs doctor, presets, and render through Pi Roam code mode", async () => {
 						"if (!renderer) throw new Error('listed=' + JSON.stringify(listed));\n" +
 						"const doc = await tools.nabajitb__mol_blender__renderer__doctor({ renderer });\n" +
 						"const pre = await tools.nabajitb__mol_blender__renderer__presets({ renderer });\n" +
-						'const ren = await tools.nabajitb__mol_blender__renderer__render({ renderer, input: "1sps.cif", output: "out.png", rough: true });\n' +
+						`const ren = await tools.nabajitb__mol_blender__renderer__render({ renderer, cwd: ${JSON.stringify(tempDir)}, input: "1sps.cif", output: ${JSON.stringify(outRel)}, rough: true });\n` +
 						"return { listed, doc, pre, ren };",
 				}),
 			],
@@ -117,5 +121,5 @@ it("runs doctor, presets, and render through Pi Roam code mode", async () => {
 	assert.equal(payload.pre.presets.length, 1);
 	assert.equal(payload.pre.presets[0].id, "preset_1_interface");
 	assert.equal(payload.ren.ok, true);
-	assert.equal(payload.ren.output, "out.png");
+	assert.equal(payload.ren.output, join(tempDir, outRel));
 });

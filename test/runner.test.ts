@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { buildExportArgs, buildMovieExportArgs, buildRenderArgs, runMolBlender, tryParseJson } from "../runner.ts";
+import {
+	buildExportArgs,
+	buildMovieExportArgs,
+	buildRenderArgs,
+	checkInputExists,
+	ensureParentDir,
+	resolvePath,
+	runMolBlender,
+	tryParseJson,
+} from "../runner.ts";
 
 describe("runner argument builders", () => {
 	it("builds render arguments with flags and default preset fallback", () => {
@@ -77,6 +86,25 @@ describe("runner argument builders", () => {
 			"-o",
 			"movie.mp4",
 		]);
+	});
+
+	it("expands ~ and resolves relative paths against cwd", () => {
+		assert.equal(resolvePath("~/1crn.cif"), join(homedir(), "1crn.cif"));
+		assert.equal(resolvePath("1crn.cif", "/tmp/work"), "/tmp/work/1crn.cif");
+		assert.equal(resolvePath("/abs/1crn.cif", "/tmp/work"), "/abs/1crn.cif");
+	});
+
+	it("checks missing inputs and creates output parent directories", () => {
+		const dir = mkdtempSync(join(tmpdir(), "mol-blender-paths-"));
+		try {
+			const missing = checkInputExists(join(dir, "missing.cif"), dir);
+			assert.ok(missing?.includes("Input file not found"));
+			const nestedOut = join(dir, "renders", "sub", "out.png");
+			ensureParentDir(nestedOut);
+			assert.equal(existsSync(join(dir, "renders", "sub")), true);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });
 

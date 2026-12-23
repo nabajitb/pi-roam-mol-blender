@@ -1,6 +1,9 @@
-// Async subprocess runner and CLI argument builders for `mol-blender`.
+// Async subprocess runner, path resolution, and CLI argument builders for `mol-blender`.
 
 import { spawn } from "node:child_process";
+import { existsSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 
 /** Effective runtime configuration read from the MolBlender renderer thing. */
 export interface RunnerConfig {
@@ -14,6 +17,7 @@ export interface RunnerConfig {
 export interface RenderOptions {
 	readonly input: string;
 	readonly output: string;
+	readonly cwd?: string;
 	readonly preset?: string;
 	readonly styleJson?: string;
 	readonly overridesJson?: string;
@@ -39,6 +43,7 @@ export interface RenderOptions {
 export interface ExportOptions {
 	readonly input: string;
 	readonly output: string;
+	readonly cwd?: string;
 	readonly selection?: string;
 }
 
@@ -46,6 +51,7 @@ export interface ExportOptions {
 export interface MovieExportOptions {
 	readonly archive: string;
 	readonly output: string;
+	readonly cwd?: string;
 }
 
 /** Raw result of one `mol-blender` CLI invocation. */
@@ -55,6 +61,35 @@ export interface CliResult {
 	readonly stdout: string;
 	readonly stderr: string;
 	readonly timedOut: boolean;
+}
+
+/** Expands a leading `~` and resolves relative paths against `cwd` (or `process.cwd()`). */
+export function resolvePath(filePath: string, cwd?: string): string {
+	const trimmed = filePath.trim();
+	const expanded =
+		trimmed === "~"
+			? homedir()
+			: trimmed.startsWith("~/") || trimmed.startsWith("~\\")
+				? join(homedir(), trimmed.slice(2))
+				: trimmed;
+	if (isAbsolute(expanded)) return expanded;
+	const base = cwd?.trim() ? resolvePath(cwd) : process.cwd();
+	return resolve(base, expanded);
+}
+
+/** Ensures the parent directory of an output path exists. */
+export function ensureParentDir(outputPath: string): void {
+	const dir = dirname(outputPath);
+	if (dir && !existsSync(dir)) {
+		mkdirSync(dir, { recursive: true });
+	}
+}
+
+/** Returns a clear error string if `inputPath` does not exist, or `null` when present. */
+export function checkInputExists(inputPath: string, cwd?: string): string | null {
+	if (existsSync(inputPath)) return null;
+	const where = cwd ? ` (working directory: ${cwd})` : "";
+	return `Input file not found: ${inputPath}${where}. Pass an absolute path or set cwd to the folder containing the structure file.`;
 }
 
 /** Builds CLI arguments for `mol-blender render`. */
@@ -118,17 +153,20 @@ export function buildMovieExportArgs(options: MovieExportOptions): string[] {
 export async function runMolBlender(
 	config: Pick<RunnerConfig, "cliPath" | "molBlenderHome" | "defaultTimeoutSeconds">,
 	args: readonly string[],
-	options?: { readonly timeoutSeconds?: number; readonly signal?: AbortSignal },
+	options?: { readonly cwd?: string; readonly timeoutSeconds?: number; readonly signal?: AbortSignal },
 ): Promise<CliResult> {
-	const executable = config.cliPath.trim() || "mol-blender";
+	const rawExe = config.cliPath.trim() || "mol-blender";
+	const executable = rawExe.startsWith("~") ? resolvePath(rawExe) : rawExe;
 	const timeoutSeconds = options?.timeoutSeconds ?? config.defaultTimeoutSeconds;
 	const env: NodeJS.ProcessEnv = { ...process.env };
 	if (config.molBlenderHome.trim()) {
-		env.MOL_BLENDER_HOME = config.molBlenderHome.trim();
+		env.MOL_BLENDER_HOME = resolvePath(config.molBlenderHome);
 	}
+	const cwd = options?.cwd && existsSync(options.cwd) ? options.cwd : undefined;
 
-	return await new Promise<CliResult>((resolve, reject) => {
+	return await new Promise<CliResult>((resolvePromise, reject) => {
 		const child = spawn(executable, args, {
+			cwd,
 			env,
 			stdio: ["ignore", "pipe", "pipe"],
 		});
@@ -182,7 +220,7 @@ export async function runMolBlender(
 			if (settled) return;
 			settled = true;
 			cleanup();
-			resolve({
+			resolvePromise({
 				command: [executable, ...args],
 				exitCode: code ?? (timedOut ? 124 : 1),
 				stdout: Buffer.concat(stdoutChunks).toString("utf8").trim(),
