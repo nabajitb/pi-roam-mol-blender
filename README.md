@@ -38,6 +38,15 @@ mol-blender doctor
 
 Then set **mol-blender CLI path** (and optional **MOL_BLENDER_HOME**) in Pi Roam under **Settings -> MolBlender**.
 
+## Example Prompts to Try
+
+- **Quick preview**: *"Download `1CRN.cif` from RCSB and render a rough preview with MolBlender using the `pastel` preset."*
+- **Transparent slide figure**: *"Fetch `4HHB.cif` and render it with MolBlender using `frosted_blue`, transparent background, 2000x1500, 96 samples."*
+- **Inspect + highlight binding pocket**: *"Create a 3D Protein Scene for PDB `1HSG`, find the binding interface between chain A and ligand `MK1` with `autoHighlight: true`, then render it with MolBlender using `northern_nights_cutaway`."*
+- **DNA turntable animation**: *"Download `1BNA.cif` and render a 4-second `360` animation at 24 fps with `neon_duplex_hero` and `gif: true`."*
+- **Editable Blender scene**: *"Render `1hsg.cif` with `dried_paint_green` and `saveBlend: true` so I can tweak lighting in desktop Blender."*
+- **AlphaFold confidence check**: *"Create a Protein Scene for UniProt `P69905`, inspect its pLDDT bands and low-confidence regions, and highlight them in 3D."*
+
 ## Agent Tools
 
 ### MolBlender Renderer (`nabajitb__mol_blender__renderer__*`)
@@ -51,6 +60,28 @@ Then set **mol-blender CLI path** (and optional **MOL_BLENDER_HOME**) in Pi Roam
 - `make`, `load`, `inspect`, `find-interface`, `set-view`, `highlight`, `clear-highlights`, `annotate`, `clear-annotations`, `align`.
 
 > **Security note:** `.pse` PyMOL session files can execute Python code on load. Only render trusted local `.pse` files.
+
+## Optional: Add to Your Pi Roam `SKILL.md`
+
+Add this block to your global Pi Roam `SKILL.md` so your agent knows when to suggest MolBlender presets, animations, and 3D scene analysis automatically:
+
+````markdown
+---
+name: mol-blender
+description: Inspect protein, DNA, and RNA structures interactively in 3D (Mol*) and render publication-grade figures and animations locally with Blender and Molecular Nodes.
+---
+
+# MolBlender & 3D Protein Viewer
+
+Use the `nabajitb.mol-blender` Pi Roam plugin for structural biology tasks.
+
+- **Interactive 3D inspection & analysis** (`nabajitb__mol_blender__scene__*`):
+  `make`, `load` (file, PDB ID, or UniProt/AlphaFold ID), `inspect` (chains, ligands, pLDDT), `find-interface` (heavy-atom contacts + `autoHighlight`), `set-view`, `highlight`, `annotate`, `align` (BLOSUM62 + Kabsch RMSD).
+- **Publication renders & animations** (`nabajitb__mol_blender__renderer__*`):
+  Look up the seeded renderer via `pi__things__workspace__things({ kind: "nabajitb__mol_blender__renderer" })`, then use `doctor`, `presets`, `render` (PNG, `.blend`, `rock`/`360` MP4/GIF), `export`, or `movie-export`. Always write to a new output path.
+- **Popular presets**: `pastel`, `dried_paint_green`, `frosted_blue`, `black_tubes`, `vivid_binding_site`, `northern_nights_cutaway`, `mint_sky_assembly`, `neon_duplex_hero`, `milky_green`, `cyan_candy_mesh`.
+- When the user asks to visualize or render a structure without specifying a style, suggest 2-3 fitting presets (and offer a quick `rough: true` draft before a high-sample render or animation).
+````
 
 ## Develop & Test
 
