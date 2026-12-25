@@ -36,7 +36,32 @@ mol-blender setup --install-runtime
 mol-blender doctor
 ```
 
-Then set **mol-blender CLI path** (and optional **MOL_BLENDER_HOME**) in Pi Roam under **Settings -> MolBlender**.
+Then set **mol-blender CLI path** (and optional **MOL_BLENDER_HOME**) in Pi Roam under **Settings -> MolBlender** (for example, `<path-to-mol_blender>/.venv/bin/mol-blender` and `<path-to-mol_blender>/.runtime`).
+
+## Optional: Live PyMOL Control (`co_pymol` MCP)
+
+`pi-roam-mol-blender` handles Mol\* 3D viewing and file-based `.pdb`/`.cif`/`.pse` Blender renders on its own. If you also want Pi Roam to drive a live **PyMOL** session (and render the active PyMOL camera view in Blender), configure the `co_pymol` MCP server included in [mol_blender](https://github.com/magnusbauer/mol_blender):
+
+1. Add `pymol` to `~/.config/pi/mcp.json`, pointing `command` to the Python environment where both `pymol` and `co_pymol` are installed:
+
+```json
+{
+  "mcpServers": {
+    "pymol": {
+      "command": "/path/to/pymol-env/bin/python",
+      "args": ["-m", "co_pymol", "proxy"]
+    }
+  }
+}
+```
+
+2. Auto-start the `co_pymol` bridge when PyMOL launches by adding this line to `~/.pymolrc.py`:
+
+```python
+from co_pymol import __init_plugin__; __init_plugin__()
+```
+
+3. Restart Pi Roam and keep PyMOL open when using live PyMOL tools.
 
 ## Example Prompts to Try
 
@@ -79,6 +104,8 @@ Use the `nabajitb.mol-blender` Pi Roam plugin for structural biology tasks.
   `make`, `load` (file, PDB ID, or UniProt/AlphaFold ID), `inspect` (chains, ligands, pLDDT), `find-interface` (heavy-atom contacts + `autoHighlight`), `set-view`, `highlight`, `annotate`, `align` (BLOSUM62 + Kabsch RMSD).
 - **Publication renders & animations** (`nabajitb__mol_blender__renderer__*`):
   Look up the seeded renderer via `pi__things__workspace__things({ kind: "nabajitb__mol_blender__renderer" })`, then use `doctor`, `presets`, `render` (PNG, `.blend`, `rock`/`360` MP4/GIF), `export`, or `movie-export`. Always write to a new output path.
+- **Live PyMOL (`co_pymol` MCP, optional)**:
+  When `pymol` is configured in `~/.config/pi/mcp.json` and PyMOL is open, use the `pymol` MCP tools for live PyMOL commands, triage, or rendering the current PyMOL view with Blender.
 - **Popular presets**: `pastel`, `dried_paint_green`, `frosted_blue`, `black_tubes`, `vivid_binding_site`, `northern_nights_cutaway`, `mint_sky_assembly`, `neon_duplex_hero`, `milky_green`, `cyan_candy_mesh`.
 - When the user asks to visualize or render a structure without specifying a style, suggest 2-3 fitting presets (and offer a quick `rough: true` draft before a high-sample render or animation).
 ````
